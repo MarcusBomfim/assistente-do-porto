@@ -1,0 +1,21 @@
+namespace AssistenteDoPorto.Nucleo;
+
+/// <summary>
+/// As instruções do sistema ficam num arquivo .md dentro do assembly, e não numa
+/// string no código: são texto para ler e revisar como texto, e mudam mais que o
+/// código. Elas não levam data nem nada que mude a cada pedido, para poderem ir
+/// para o cache de prompt na Parte 8 (ADR-0003).
+/// </summary>
+public static class Instrucoes
+{
+    public static string DoSistema { get; } = Ler("instrucoes-do-sistema.md");
+
+    private static string Ler(string nome)
+    {
+        using var fluxo = typeof(Instrucoes).Assembly.GetManifestResourceStream(nome)
+            ?? throw new InvalidOperationException($"O recurso {nome} não está no assembly.");
+        using var leitor = new StreamReader(fluxo);
+
+        return leitor.ReadToEnd().Trim();
+    }
+}

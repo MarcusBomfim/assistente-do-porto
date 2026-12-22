@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    O núcleo: a conversa, o que o assistente faz com cada resposta, o custo e o
+    tempo. Não conhece o SDK da Anthropic nem o terminal; fala com o modelo
+    pela porta IModeloDeLinguagem (ADR-0001). Um teste confere isso.
+  -->
+  <PropertyGroup>
+    <RootNamespace>AssistenteDoPorto.Nucleo</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="instrucoes-do-sistema.md" LogicalName="instrucoes-do-sistema.md" />
+  </ItemGroup>
+</Project>

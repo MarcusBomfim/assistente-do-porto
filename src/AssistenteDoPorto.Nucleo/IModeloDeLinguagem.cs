@@ -1,0 +1,74 @@
+using System.Text.Json;
+
+namespace AssistenteDoPorto.Nucleo;
+
+/// <summary>
+/// A porta para o modelo de linguagem (ADR-0001). O núcleo só conhece isto; o
+/// adaptador do Claude a implementa com o SDK da Anthropic, e os testes, com um
+/// modelo de mentira.
+/// </summary>
+public interface IModeloDeLinguagem
+{
+    /// <summary>
+    /// Responde aos poucos: primeiro os trechos, conforme chegam (streaming), e
+    /// por último uma <see cref="RespostaCompleta"/> com o uso de tokens.
+    /// </summary>
+    /// <exception cref="FalhaDoModelo">A resposta não veio, e por quê.</exception>
+    IAsyncEnumerable<EventoDaResposta> Responder(PedidoAoModelo pedido, CancellationToken cancelamento);
+}
+
+/// <param name="Instrucoes">As instruções do sistema: quem o assistente é e como responde.</param>
+/// <param name="Historico">A conversa inteira, terminando na pergunta nova.</param>
+/// <param name="MostrarRaciocinio">Pede um resumo do raciocínio, para estudar como o modelo pensou.</param>
+public sealed record PedidoAoModelo(string Instrucoes, IReadOnlyList<Mensagem> Historico, bool MostrarRaciocinio);
+
+public abstract record EventoDaResposta;
+
+/// <summary>Um pedaço do texto da resposta, assim que ele chega.</summary>
+public sealed record TrechoDeTexto(string Texto) : EventoDaResposta;
+
+/// <summary>Um pedaço do resumo do raciocínio (só quando pedido).</summary>
+public sealed record TrechoDeRaciocinio(string Texto) : EventoDaResposta;
+
+/// <summary>O fim da resposta, com tudo o que o modelo devolveu.</summary>
+/// <param name="ModeloQueRespondeu">
+/// Quem respondeu de fato. Pode ser outro modelo que o pedido, quando o primeiro
+/// recusou e a API passou o pedido para o modelo de reserva (ADR-0004).
+/// </param>
+public sealed record RespostaCompleta(
+    string Texto,
+    IReadOnlyList<JsonElement> Blocos,
+    UsoDeTokens Uso,
+    MotivoDeParada Motivo,
+    string ModeloQueRespondeu,
+    string? ExplicacaoDaRecusa = null) : EventoDaResposta;
+
+/// <summary>
+/// Os tokens que a API cobrou neste pedido. <see cref="Saida"/> inclui os tokens
+/// de raciocínio: eles são cobrados como saída, mesmo quando não aparecem.
+/// </summary>
+public sealed record UsoDeTokens(long Entrada, long Saida, long LidosDoCache = 0, long GravadosNoCache = 0)
+{
+    public static readonly UsoDeTokens Zero = new(0, 0);
+
+    /// <summary>Tudo o que o modelo leu: a entrada normal mais a que veio do cache ou foi gravada nele.</summary>
+    public long EntradaTotal => Entrada + LidosDoCache + GravadosNoCache;
+
+    public static UsoDeTokens operator +(UsoDeTokens a, UsoDeTokens b) =>
+        new(a.Entrada + b.Entrada, a.Saida + b.Saida, a.LidosDoCache + b.LidosDoCache, a.GravadosNoCache + b.GravadosNoCache);
+}
+
+public enum MotivoDeParada
+{
+    /// <summary>O modelo terminou o que tinha a dizer.</summary>
+    Terminou,
+
+    /// <summary>A resposta bateu no limite de tokens e foi cortada.</summary>
+    LimiteDeTokens,
+
+    /// <summary>O modelo recusou responder.</summary>
+    Recusou,
+
+    /// <summary>Um motivo que este assistente ainda não trata.</summary>
+    Outro,
+}

@@ -1,0 +1,12 @@
+<Project>
+  <!-- Versões de pacote num lugar só; cada projeto diz só QUAL pacote usa. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- O SDK oficial da Anthropic para C#. Só o adaptador (AssistenteDoPorto.Claude) o referencia. -->
+    <PackageVersion Include="Anthropic" Version="13.25.0" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.2" />
+  </ItemGroup>
+</Project>
