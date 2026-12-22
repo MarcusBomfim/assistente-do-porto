@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- O adaptador do Claude: o único projeto que conhece o SDK da Anthropic (ADR-0001). -->
+  <PropertyGroup>
+    <RootNamespace>AssistenteDoPorto.Claude</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Anthropic" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AssistenteDoPorto.Claude.Testes" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AssistenteDoPorto.Nucleo\AssistenteDoPorto.Nucleo.csproj" />
+  </ItemGroup>
+</Project>
