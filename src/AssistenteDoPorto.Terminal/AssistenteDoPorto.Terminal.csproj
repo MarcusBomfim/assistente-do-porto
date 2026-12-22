@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- O programa de linha de comando: lê a pergunta, mostra a resposta chegando, o tempo e o custo. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>AssistenteDoPorto.Terminal</RootNamespace>
+    <AssemblyName>assistente-do-porto</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AssistenteDoPorto.Terminal.Testes" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AssistenteDoPorto.Claude\AssistenteDoPorto.Claude.csproj" />
+    <ProjectReference Include="..\AssistenteDoPorto.Nucleo\AssistenteDoPorto.Nucleo.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AssistenteDoPorto.Claude/AssistenteDoPorto.Claude.csproj" />
+    <Project Path="src/AssistenteDoPorto.Nucleo/AssistenteDoPorto.Nucleo.csproj" />
+    <Project Path="src/AssistenteDoPorto.Terminal/AssistenteDoPorto.Terminal.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AssistenteDoPorto.Claude.Testes/AssistenteDoPorto.Claude.Testes.csproj" />
+    <Project Path="tests/AssistenteDoPorto.Nucleo.Testes/AssistenteDoPorto.Nucleo.Testes.csproj" />
+    <Project Path="tests/AssistenteDoPorto.Terminal.Testes/AssistenteDoPorto.Terminal.Testes.csproj" />
+  </Folder>
+</Solution>

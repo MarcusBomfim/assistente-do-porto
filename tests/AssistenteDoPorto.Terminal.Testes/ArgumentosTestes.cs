@@ -1,0 +1,38 @@
+using Anthropic.Models.Beta.Messages;
+using AssistenteDoPorto.Terminal;
+
+namespace AssistenteDoPorto.Terminal.Testes;
+
+public sealed class ArgumentosTestes
+{
+    [Fact]
+    public void Sem_nada_vale_o_padrao()
+    {
+        var argumentos = Argumentos.Ler([]);
+
+        Assert.Equal("claude-opus-5-6", argumentos.Claude.Modelo);
+        Assert.Equal(Effort.Medium, argumentos.Claude.Esforco);
+        Assert.False(argumentos.MostrarRaciocinio);
+        Assert.Null(argumentos.Pergunta);
+    }
+
+    [Fact]
+    public void Le_o_modelo_o_esforco_o_raciocinio_e_a_pergunta()
+    {
+        var argumentos = Argumentos.Ler(["--modelo", "claude-sonnet-5-6", "--esforco", "HIGH", "--raciocinio", "--pergunta", "O que é o OGMO?"]);
+
+        Assert.Equal("claude-sonnet-5-6", argumentos.Claude.Modelo);
+        Assert.Equal(Effort.High, argumentos.Claude.Esforco);
+        Assert.True(argumentos.MostrarRaciocinio);
+        Assert.Equal("O que é o OGMO?", argumentos.Pergunta);
+    }
+
+    [Theory]
+    [InlineData("--esforco", "altissimo")]
+    [InlineData("--modelo")]
+    [InlineData("--temperatura", "0")]
+    public void Opcao_errada_explica_o_que_houve(params string[] args)
+    {
+        Assert.Throws<ArgumentException>(() => Argumentos.Ler(args));
+    }
+}
