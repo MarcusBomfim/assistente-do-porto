@@ -24,7 +24,26 @@ public sealed class ConsultaAsNormas(
     /// </summary>
     public int TrechosPorPergunta { get; init; } = 6;
 
-    public ResumoDaSessao Sessao { get; private set; } = ResumoDaSessao.Vazio;
+    private readonly Lock _trava = new();
+    private ResumoDaSessao _sessao = ResumoDaSessao.Vazio;
+
+    /// <summary>
+    /// O que a sessão gastou até agora. A avaliação da Parte 4 faz várias
+    /// consultas ao mesmo tempo, e por isso a soma é protegida.
+    /// </summary>
+    public ResumoDaSessao Sessao
+    {
+        get
+        {
+            lock (_trava)
+            {
+                return _sessao;
+            }
+        }
+    }
+
+    /// <summary>As instruções do sistema que vão em cada consulta (a avaliação as registra junto da resposta).</summary>
+    public string Instrucoes => instrucoes;
 
     /// <summary>
     /// Primeiro a <see cref="BuscaFeita"/>; depois a resposta aos poucos, com
@@ -63,7 +82,10 @@ public sealed class ConsultaAsNormas(
                 case RespostaCompleta resposta:
                     var medicao = cronometro.Parar(resposta.Uso.Saida);
                     var custo = precos.Custo(resposta.ModeloQueRespondeu, resposta.Uso);
-                    Sessao = Sessao.Somar(resposta.Uso, custo);
+                    lock (_trava)
+                    {
+                        _sessao = _sessao.Somar(resposta.Uso, custo);
+                    }
 
                     yield return new RespostaDaConsulta(resposta, medicao, custo, achados, FontesCitadas(resposta, achados));
                     yield break;

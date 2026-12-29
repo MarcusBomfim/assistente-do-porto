@@ -14,5 +14,10 @@
     <!-- As normas extraídas dos originais oficiais (ADR-0011). -->
     <EmbeddedResource Include="..\..\fontes\*.txt" LogicalName="fontes/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Normas\perguntas-de-referencia.json" LogicalName="perguntas-de-referencia.json" />
+    <!-- Parte 4: as avaliações e o juiz. -->
+    <EmbeddedResource Include="instrucoes-do-juiz-fidelidade.md" LogicalName="instrucoes-do-juiz-fidelidade.md" />
+    <EmbeddedResource Include="instrucoes-do-juiz-cobertura.md" LogicalName="instrucoes-do-juiz-cobertura.md" />
+    <EmbeddedResource Include="Avaliacoes\casos-de-avaliacao.json" LogicalName="casos-de-avaliacao.json" />
+    <EmbeddedResource Include="Avaliacoes\exemplos-do-juiz.json" LogicalName="exemplos-do-juiz.json" />
   </ItemGroup>
 </Project>

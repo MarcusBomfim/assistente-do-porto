@@ -23,35 +23,68 @@ internal sealed class RelogioDeTeste : TimeProvider
 /// <summary>
 /// Um modelo de linguagem de mentira: devolve o roteiro que o teste montou e
 /// guarda o que recebeu. Pode adiantar o relógio entre um evento e outro.
+/// Aguenta pedidos ao mesmo tempo (a rodada de avaliação faz vários), mas aí a
+/// ordem das respostas é a ordem em que os pedidos chegam.
 /// </summary>
 internal sealed class ModeloDeMentira(RelogioDeTeste? relogio = null) : IModeloDeLinguagem
 {
     private readonly Queue<IReadOnlyList<Passo>> _roteiros = new();
-    private readonly Queue<RespostaEmJson> _respostasEmJson = new();
+    private readonly Queue<Func<RespostaEmJson>> _respostasEmJson = new();
+    private readonly Lock _trava = new();
 
     public List<PedidoAoModelo> Recebidos { get; } = [];
 
     public List<PedidoEmJson> RecebidosEmJson { get; } = [];
 
-    public ModeloDeMentira ResponderEmJson(string? json, MotivoDeParada motivo = MotivoDeParada.Terminou, UsoDeTokens? uso = null)
+    public ModeloDeMentira ResponderEmJson(
+        string? json,
+        MotivoDeParada motivo = MotivoDeParada.Terminou,
+        UsoDeTokens? uso = null,
+        string modelo = "claude-opus-5-6")
     {
-        _respostasEmJson.Enqueue(new RespostaEmJson(json, uso ?? new UsoDeTokens(1_500, 400), motivo, "claude-opus-5-6"));
+        lock (_trava)
+        {
+            var resposta = new RespostaEmJson(json, uso ?? new UsoDeTokens(1_500, 400), motivo, modelo);
+            _respostasEmJson.Enqueue(() => resposta);
+        }
+
+        return this;
+    }
+
+    /// <summary>O próximo pedido em JSON falha assim.</summary>
+    public ModeloDeMentira FalharEmJson(Exception falha)
+    {
+        lock (_trava)
+        {
+            _respostasEmJson.Enqueue(() => throw falha);
+        }
 
         return this;
     }
 
     public async Task<RespostaEmJson> ResponderEmJson(PedidoEmJson pedido, CancellationToken cancelamento)
     {
-        RecebidosEmJson.Add(pedido);
+        Func<RespostaEmJson> proxima;
+        lock (_trava)
+        {
+            RecebidosEmJson.Add(pedido);
+            proxima = _respostasEmJson.Dequeue();
+        }
+
         await Task.Yield();
+        cancelamento.ThrowIfCancellationRequested();
         relogio?.Avancar(TimeSpan.FromSeconds(2));
 
-        return _respostasEmJson.Dequeue();
+        return proxima();
     }
 
     public ModeloDeMentira Responder(params Passo[] passos)
     {
-        _roteiros.Enqueue(passos);
+        lock (_trava)
+        {
+            _roteiros.Enqueue(passos);
+        }
+
 
         return this;
     }
@@ -75,9 +108,14 @@ internal sealed class ModeloDeMentira(RelogioDeTeste? relogio = null) : IModeloD
         PedidoAoModelo pedido,
         [EnumeratorCancellation] CancellationToken cancelamento)
     {
-        Recebidos.Add(pedido);
+        IReadOnlyList<Passo> roteiro;
+        lock (_trava)
+        {
+            Recebidos.Add(pedido);
+            roteiro = _roteiros.Dequeue();
+        }
 
-        foreach (var passo in _roteiros.Dequeue())
+        foreach (var passo in roteiro)
         {
             await Task.Yield();
             cancelamento.ThrowIfCancellationRequested();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using static AssistenteDoPorto.Nucleo.EsquemaJson;
 
 namespace AssistenteDoPorto.Nucleo.Requisicoes;
 
@@ -66,52 +67,4 @@ public static class EsquemaDaRequisicao
                 ("valor", valor),
                 ("trecho", Texto("As palavras do texto de onde o valor saiu, copiadas ao pé da letra.")))),
     };
-
-    private static JsonObject Anulavel(JsonObject tipo, string descricao) => new()
-    {
-        ["description"] = descricao,
-        ["anyOf"] = new JsonArray(new JsonObject { ["type"] = "null" }, tipo),
-    };
-
-    private static JsonObject Texto(string? descricao = null)
-    {
-        var texto = new JsonObject { ["type"] = "string" };
-
-        if (descricao is not null)
-        {
-            texto["description"] = descricao;
-        }
-
-        return texto;
-    }
-
-    private static JsonObject Lista(IEnumerable<string> valores) => new()
-    {
-        ["type"] = "string",
-        ["enum"] = new JsonArray([.. valores.Select(v => (JsonNode)v)]),
-    };
-
-    /// <summary>
-    /// Um objeto em que todo campo é obrigatório e nenhum outro é aceito. A API
-    /// exige <c>additionalProperties: false</c>; e "obrigatório" com "pode ser
-    /// null" faz o modelo dizer, campo por campo, que não achou o valor, em vez
-    /// de simplesmente pular.
-    /// </summary>
-    private static JsonObject Objeto(params (string Nome, JsonObject Esquema)[] campos)
-    {
-        var propriedades = new JsonObject();
-
-        foreach (var (nome, esquema) in campos)
-        {
-            propriedades[nome] = esquema;
-        }
-
-        return new JsonObject
-        {
-            ["type"] = "object",
-            ["additionalProperties"] = false,
-            ["required"] = new JsonArray([.. campos.Select(c => (JsonNode)c.Nome)]),
-            ["properties"] = propriedades,
-        };
-    }
 }

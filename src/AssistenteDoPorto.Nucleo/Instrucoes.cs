@@ -16,6 +16,12 @@ public static class Instrucoes
     /// <summary>As instruções da consulta às normas, com as fontes citadas (Parte 3).</summary>
     public static string DaConsulta { get; } = Ler("instrucoes-da-consulta.md");
 
+    /// <summary>O juiz que confere se cada afirmação está nos trechos (Parte 4).</summary>
+    public static string DoJuizDaFidelidade { get; } = Ler("instrucoes-do-juiz-fidelidade.md");
+
+    /// <summary>O juiz que confere o comportamento e os pontos esperados (Parte 4).</summary>
+    public static string DoJuizDaCobertura { get; } = Ler("instrucoes-do-juiz-cobertura.md");
+
     private static string Ler(string nome)
     {
         using var fluxo = typeof(Instrucoes).Assembly.GetManifestResourceStream(nome)
