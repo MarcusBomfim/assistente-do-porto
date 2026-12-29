@@ -314,4 +314,16 @@ public sealed record OpcoesDoClaude
     /// também: folga de sobra, que só é cobrada se usada.
     /// </summary>
     public long MaxTokensDoJson { get; init; } = 16_000;
+
+    /// <summary>
+    /// O juiz da avaliação (ADR-0018): outro modelo, mais barato que o avaliado,
+    /// que só responde em JSON. Julgar pede mais cuidado que ler uma requisição,
+    /// e por isso o esforço é médio. Se a reserva entrar (recusa), a rodada vê o
+    /// outro nome e não conta o veredito.
+    /// </summary>
+    public static OpcoesDoClaude DoJuiz { get; } = new()
+    {
+        Modelo = "claude-sonnet-5-6",
+        EsforcoDoJson = Effort.Medium,
+    };
 }
