@@ -59,6 +59,54 @@ public sealed class ModeloClaude(AnthropicClient cliente, OpcoesDoClaude opcoes)
         yield return Concluir(agregador.Message());
     }
 
+    public async Task<RespostaEmJson> ResponderEmJson(PedidoEmJson pedido, CancellationToken cancelamento)
+    {
+        BetaMessage mensagem;
+
+        try
+        {
+            // Sem streaming: a resposta é curta e só serve inteira. O SDK espera
+            // o fim e devolve a mensagem pronta.
+            mensagem = await cliente.Beta.Messages.Create(MontarPedidoEmJson(pedido), cancelamento);
+        }
+        catch (Exception erro) when (Traduzir(erro, cancelamento) is { } falha)
+        {
+            throw falha;
+        }
+
+        var motivo = Motivo(mensagem);
+
+        // O JSON está no último bloco de texto, e só vale se a resposta terminou.
+        // Num corte ou numa falha de esquema, o texto pode estar pela metade.
+        var json = motivo == MotivoDeParada.Terminou
+            ? mensagem.Content.Select(bloco => bloco.TryPickText(out var texto) ? texto.Text : null).LastOrDefault(t => t is not null)
+            : null;
+
+        return new RespostaEmJson(json, Uso(mensagem), motivo, mensagem.Model.Raw());
+    }
+
+    /// <summary>O pedido de JSON como a API o recebe (ADR-0007).</summary>
+    public MessageCreateParams MontarPedidoEmJson(PedidoEmJson pedido) => new()
+    {
+        Model = opcoes.Modelo,
+        MaxTokens = opcoes.MaxTokensDoJson,
+        System = pedido.Instrucoes,
+        Messages = [new BetaUserMessageParam { Content = pedido.Mensagem }],
+        Thinking = new BetaThinkingConfigAdaptive { Display = Display.Omitted },
+        OutputConfig = new BetaOutputConfig
+        {
+            Effort = opcoes.EsforcoDoJson,
+            Format = new BetaJsonOutputFormat
+            {
+                Schema = pedido.Esquema.ToDictionary(
+                    campo => campo.Key,
+                    campo => JsonSerializer.SerializeToElement(campo.Value)),
+            },
+        },
+        Betas = [BetaDaReserva],
+        Fallbacks = new Default(),
+    };
+
     /// <summary>O pedido como a API o recebe. Público para o teste e o estudo poderem olhar.</summary>
     public MessageCreateParams MontarPedido(PedidoAoModelo pedido) => new()
     {
@@ -100,27 +148,31 @@ public sealed class ModeloClaude(AnthropicClient cliente, OpcoesDoClaude opcoes)
             }
         }
 
-        var uso = mensagem.Usage;
-        var motivo = mensagem.StopReason?.Raw() switch
-        {
-            "end_turn" => MotivoDeParada.Terminou,
-            "max_tokens" => MotivoDeParada.LimiteDeTokens,
-            "refusal" => MotivoDeParada.Recusou,
-            _ => MotivoDeParada.Outro,
-        };
+        var motivo = Motivo(mensagem);
 
         return new RespostaCompleta(
             texto.ToString(),
             [.. mensagem.Content.Select(bloco => bloco.Json)],
-            new UsoDeTokens(
-                uso.InputTokens,
-                uso.OutputTokens,
-                uso.CacheReadInputTokens ?? 0,
-                uso.CacheCreationInputTokens ?? 0),
+            Uso(mensagem),
             motivo,
             mensagem.Model.Raw(),
             motivo == MotivoDeParada.Recusou ? (mensagem.StopDetails is { } detalhes && detalhes.TryPickRefusal(out var recusa) ? recusa.Explanation : null) : null);
     }
+
+    private static MotivoDeParada Motivo(BetaMessage mensagem) => mensagem.StopReason?.Raw() switch
+    {
+        "end_turn" => MotivoDeParada.Terminou,
+        "max_tokens" => MotivoDeParada.LimiteDeTokens,
+        "refusal" => MotivoDeParada.Recusou,
+        "schema_enforcement_failed" => MotivoDeParada.EsquemaNaoCumprido,
+        _ => MotivoDeParada.Outro,
+    };
+
+    private static UsoDeTokens Uso(BetaMessage mensagem) => new(
+        mensagem.Usage.InputTokens,
+        mensagem.Usage.OutputTokens,
+        mensagem.Usage.CacheReadInputTokens ?? 0,
+        mensagem.Usage.CacheCreationInputTokens ?? 0);
 
     /// <summary>Avança o streaming, traduzindo os erros do SDK para <see cref="FalhaDoModelo"/>.</summary>
     private static async Task<bool> Proximo(IAsyncEnumerator<BetaRawMessageStreamEvent> eventos, CancellationToken cancelamento)
@@ -199,4 +251,18 @@ public sealed record OpcoesDoClaude
 
     /// <summary>Quanto o modelo se esforça: mais esforço, mais raciocínio, mais tempo e mais custo.</summary>
     public Effort Esforco { get; init; } = Effort.Medium;
+
+    /// <summary>
+    /// O esforço das respostas em JSON. Ler uma requisição é tarefa simples e
+    /// repetida: esforço baixo responde mais rápido e mais barato (ADR-0009). A
+    /// Parte 4 mede se a qualidade aguenta.
+    /// </summary>
+    public Effort EsforcoDoJson { get; init; } = Effort.Low;
+
+    /// <summary>
+    /// O teto das respostas em JSON. A requisição cabe em poucas centenas de
+    /// tokens, mas o raciocínio conta junto, e a saída que não cumpre o esquema
+    /// também: folga de sobra, que só é cobrada se usada.
+    /// </summary>
+    public long MaxTokensDoJson { get; init; } = 16_000;
 }

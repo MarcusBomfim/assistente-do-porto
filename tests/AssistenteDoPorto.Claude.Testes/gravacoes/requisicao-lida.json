@@ -1,0 +1,25 @@
+{
+  "id": "msg_teste_10",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-6",
+  "stop_sequence": null,
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "assinatura-de-teste-0010"
+    },
+    {
+      "type": "text",
+      "text": "{\"categoria\":{\"valor\":\"estiva\",\"trecho\":\"ternos de estiva\"},\"dia\":{\"valor\":\"2026-12-23\",\"trecho\":\"amanhã\"},\"turno\":{\"valor\":\"manha\",\"trecho\":\"de manhã\"},\"navio\":{\"valor\":\"Atlântico Sul\",\"trecho\":\"navio Atlântico Sul\"},\"terminal\":{\"valor\":\"Terminal Cais Leste\",\"trecho\":\"Terminal Cais Leste\"},\"berco\":{\"valor\":\"4\",\"trecho\":\"berço 4\"},\"ternos\":[{\"quantidade_de_ternos\":2,\"vagas\":[{\"funcao\":\"Estivador\",\"como_escrito\":\"estivadores\",\"quantidade\":6}],\"trecho\":\"2 ternos de estiva\"}],\"duvidas\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 1480,
+    "output_tokens": 390,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  }
+}

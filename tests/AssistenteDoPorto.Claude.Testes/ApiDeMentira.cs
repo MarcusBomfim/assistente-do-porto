@@ -23,6 +23,16 @@ internal sealed class ApiDeMentira : HttpMessageHandler
                 "text/event-stream"),
         });
 
+    /// <summary>Uma resposta sem streaming: um JSON só, com a mensagem inteira.</summary>
+    public ApiDeMentira ResponderComJson(string arquivo) => Enfileirar(() =>
+        new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "gravacoes", arquivo)),
+                Encoding.UTF8,
+                "application/json"),
+        });
+
     public ApiDeMentira ResponderComErro(HttpStatusCode status, string tipo, string mensagem) => Enfileirar(() =>
         new HttpResponseMessage(status)
         {
