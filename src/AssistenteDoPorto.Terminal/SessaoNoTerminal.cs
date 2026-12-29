@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using AssistenteDoPorto.Nucleo;
+using AssistenteDoPorto.Nucleo.Normas;
 using AssistenteDoPorto.Nucleo.Requisicoes;
 
 namespace AssistenteDoPorto.Terminal;
@@ -16,8 +17,15 @@ internal sealed class SessaoNoTerminal(
     TextReader entrada,
     TextWriter saida,
     string modeloPedido,
-    string esforco)
+    string esforco,
+    NormasDaSessao? normas = null,
+    string? semNormas = null)
 {
+    /// <summary>Quantos trechos o /busca mostra: os mesmos que o /norma manda para o modelo.</summary>
+    private const int TrechosNaBusca = 6;
+
+    private bool _normasConferidas;
+
     private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
     private readonly Lock _trava = new();
     // Para ler na tela: sem escapar acento e aspas. Para a API tanto faz, os dois são JSON válido.
@@ -51,6 +59,7 @@ internal sealed class SessaoNoTerminal(
         saida.WriteLine("Pergunte em português. Ctrl+C interrompe a resposta.");
         saida.WriteLine("Comandos: /nova começa outra conversa, /raciocinio mostra ou esconde o raciocínio, /custo mostra o gasto, /sair fecha.");
         saida.WriteLine("Parte 2: /requisicao lê um pedido de mão de obra escrito do seu jeito, /esquema mostra o esquema JSON que o modelo segue.");
+        saida.WriteLine("Parte 3: /busca <texto> mostra o que a busca acha nas normas (de graça), /norma <pergunta> responde com base nas normas e cita as fontes.");
 
         while (true)
         {
@@ -63,6 +72,18 @@ internal sealed class SessaoNoTerminal(
                 MostrarCusto();
 
                 return;
+            }
+
+            if (await Comando(linha, "/busca", "Buscar nas normas: ") is { } busca)
+            {
+                await Buscar(busca);
+                continue;
+            }
+
+            if (await Comando(linha, "/norma", "Pergunta sobre as normas: ") is { } consulta)
+            {
+                await ConsultarNormas(consulta);
+                continue;
             }
 
             switch (linha.Trim())
@@ -237,6 +258,175 @@ internal sealed class SessaoNoTerminal(
         }
     }
 
+    /// <summary>
+    /// Mostra o que a busca acha, sem chamar o Claude: dá para estudar a busca
+    /// de graça, e ver por que a resposta disse o que disse.
+    /// </summary>
+    public async Task<bool> Buscar(string texto)
+    {
+        if (await NormasProntas() is not { } prontas)
+        {
+            return false;
+        }
+
+        var resultado = await prontas.Busca.Buscar(texto, TrechosNaBusca);
+        saida.WriteLine();
+        saida.WriteLine(ApresentacaoDasNormas.Busca(resultado));
+
+        return true;
+    }
+
+    /// <summary>Responde com base nas normas, com as marcas [1] no texto e as fontes no fim. Verdadeiro se a resposta veio.</summary>
+    public async Task<bool> ConsultarNormas(string pergunta)
+    {
+        if (await NormasProntas() is not { } prontas)
+        {
+            return false;
+        }
+
+        using var cancelamento = new CancellationTokenSource();
+
+        lock (_trava)
+        {
+            _respostaAtual = cancelamento;
+        }
+
+        try
+        {
+            saida.WriteLine();
+            saida.WriteLine("[Buscando nas normas...]");
+
+            await foreach (var evento in prontas.Consulta.Perguntar(pergunta, cancelamento.Token))
+            {
+                switch (evento)
+                {
+                    case BuscaFeita busca:
+                        saida.WriteLine(ApresentacaoDasNormas.TrechosEnviados(busca.Resultado));
+                        saida.WriteLine();
+                        break;
+
+                    case TrechoDeTexto trecho:
+                        saida.Write(trecho.Texto);
+                        break;
+
+                    case MarcaDeCitacao marca:
+                        saida.Write(ApresentacaoDasNormas.Marca(marca));
+                        break;
+
+                    case RespostaDaConsulta resposta:
+                        return ConcluirConsulta(resposta);
+                }
+            }
+
+            return false;
+        }
+        catch (OperationCanceledException) when (cancelamento.IsCancellationRequested)
+        {
+            saida.WriteLine();
+            saida.WriteLine("[Resposta interrompida.]");
+
+            return false;
+        }
+        catch (FalhaDoModelo falha)
+        {
+            saida.WriteLine();
+            saida.WriteLine($"Não deu para responder. {falha.Message}");
+
+            return false;
+        }
+        finally
+        {
+            lock (_trava)
+            {
+                _respostaAtual = null;
+            }
+        }
+    }
+
+    private bool ConcluirConsulta(RespostaDaConsulta consulta)
+    {
+        var resposta = consulta.Resposta;
+        saida.WriteLine();
+
+        switch (resposta.Motivo)
+        {
+            case MotivoDeParada.Recusou:
+                saida.WriteLine("O modelo recusou responder.");
+                if (resposta.ExplicacaoDaRecusa is { Length: > 0 } explicacao)
+                {
+                    saida.WriteLine($"Motivo dado: {explicacao}");
+                }
+
+                break;
+            case MotivoDeParada.LimiteDeTokens:
+                saida.WriteLine("[A resposta foi cortada: chegou no limite de tokens.]");
+                break;
+        }
+
+        if (ApresentacaoDasNormas.Fontes(consulta) is { Length: > 0 } fontes)
+        {
+            saida.WriteLine();
+            saida.WriteLine(fontes);
+        }
+
+        if (!resposta.ModeloQueRespondeu.Equals(modeloPedido, StringComparison.Ordinal))
+        {
+            saida.WriteLine($"[Quem respondeu foi o modelo de reserva: {resposta.ModeloQueRespondeu}.]");
+        }
+
+        saida.WriteLine();
+        saida.WriteLine(Medidas(new RespostaMedida(resposta, consulta.Medicao, consulta.Custo), GastoDaSessao()));
+
+        return resposta.Motivo is not MotivoDeParada.Recusou;
+    }
+
+    /// <summary>As normas, se o índice está pronto; senão, diz o que falta e devolve nulo.</summary>
+    private async Task<NormasDaSessao?> NormasProntas()
+    {
+        if (normas is null)
+        {
+            saida.WriteLine(semNormas ?? "As normas não estão disponíveis nesta sessão.");
+            return null;
+        }
+
+        if (!_normasConferidas)
+        {
+            if (await normas.Problema(CancellationToken.None) is { } problema)
+            {
+                saida.WriteLine(problema);
+                return null;
+            }
+
+            _normasConferidas = true;
+        }
+
+        return normas;
+    }
+
+    /// <summary>"/busca texto" devolve o texto; "/busca" sozinho pergunta. Nulo se a linha não é este comando.</summary>
+    private async Task<string?> Comando(string linha, string comando, string rotulo)
+    {
+        var limpa = linha.Trim();
+
+        if (!limpa.StartsWith(comando, StringComparison.Ordinal) || (limpa.Length > comando.Length && limpa[comando.Length] != ' '))
+        {
+            return null;
+        }
+
+        var texto = limpa[comando.Length..].Trim();
+
+        if (texto.Length == 0)
+        {
+            saida.Write(rotulo);
+            texto = (await entrada.ReadLineAsync())?.Trim() ?? "";
+        }
+
+        return texto.Length > 0 ? texto : null;
+    }
+
+    private ResumoDaSessao GastoDaSessao() =>
+        assistente.Sessao.Juntar(_gastoDasRequisicoes).Juntar(normas?.Consulta.Sessao ?? ResumoDaSessao.Vazio);
+
     internal static string MedidasDaLeitura(LeituraDaRequisicao leitura)
     {
         var custo = leitura.Custo is { } valor
@@ -280,7 +470,7 @@ internal sealed class SessaoNoTerminal(
         }
 
         saida.WriteLine();
-        saida.WriteLine(Medidas(medida, assistente.Sessao));
+        saida.WriteLine(Medidas(medida, GastoDaSessao()));
 
         return resposta.Motivo is not MotivoDeParada.Recusou;
     }
@@ -302,7 +492,7 @@ internal sealed class SessaoNoTerminal(
 
     private void MostrarCusto()
     {
-        var s = assistente.Sessao.Juntar(_gastoDasRequisicoes);
+        var s = GastoDaSessao();
         saida.WriteLine(string.Format(
             Br,
             "Sessão: {0} pedido(s), {1:N0} tokens de entrada e {2:N0} de saída, US$ {3:0.0000}{4}. Preços conferidos em {5}.",

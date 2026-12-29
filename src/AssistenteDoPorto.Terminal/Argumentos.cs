@@ -6,7 +6,20 @@ namespace AssistenteDoPorto.Terminal;
 /// <summary>O que vem na linha de comando.</summary>
 /// <param name="Pergunta">Com ela, o programa responde uma vez e fecha (bom para scripts e para comparar esforços).</param>
 /// <param name="Requisicao">Com ela, o programa lê esta requisição (Parte 2) e fecha.</param>
-internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio, string? Pergunta, bool Ajuda, string? Requisicao = null)
+/// <param name="Busca">Com ela, o programa mostra o que a busca acha nas normas (Parte 3) e fecha.</param>
+/// <param name="Norma">Com ela, o programa responde esta pergunta com base nas normas e fecha.</param>
+/// <param name="Indexar">Põe as normas no índice (ou confere que já estão) e fecha.</param>
+/// <param name="MedirBusca">Mede a busca com as perguntas de referência e fecha.</param>
+internal sealed record Argumentos(
+    OpcoesDoClaude Claude,
+    bool MostrarRaciocinio,
+    string? Pergunta,
+    bool Ajuda,
+    string? Requisicao = null,
+    string? Busca = null,
+    string? Norma = null,
+    bool Indexar = false,
+    bool MedirBusca = false)
 {
     public const string Uso = """
         Uso: assistente-do-porto [opções]
@@ -16,6 +29,10 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
           --raciocinio           mostra o resumo do raciocínio antes da resposta
           --pergunta "<texto>"   responde só esta pergunta e fecha
           --requisicao "<texto>" lê só esta requisição de mão de obra e fecha
+          --busca "<texto>"      mostra o que a busca acha nas normas e fecha (sem custo)
+          --norma "<pergunta>"   responde com base nas normas, citando as fontes, e fecha
+          --indexar              põe as normas no índice do Postgres e fecha
+          --medir-busca          mede a busca com as perguntas de referência e fecha (sem custo)
           --ajuda                mostra esta ajuda
         """;
 
@@ -35,6 +52,10 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
         var raciocinio = false;
         string? pergunta = null;
         string? requisicao = null;
+        string? busca = null;
+        string? norma = null;
+        var indexar = false;
+        var medirBusca = false;
         var ajuda = false;
 
         for (var i = 0; i < args.Count; i++)
@@ -62,6 +83,18 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
                 case "--requisicao":
                     requisicao = Valor(args, ref i);
                     break;
+                case "--busca":
+                    busca = Valor(args, ref i);
+                    break;
+                case "--norma":
+                    norma = Valor(args, ref i);
+                    break;
+                case "--indexar":
+                    indexar = true;
+                    break;
+                case "--medir-busca":
+                    medirBusca = true;
+                    break;
                 case "--ajuda" or "-h" or "--help":
                     ajuda = true;
                     break;
@@ -70,7 +103,7 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
             }
         }
 
-        return new Argumentos(claude, raciocinio, pergunta, ajuda, requisicao);
+        return new Argumentos(claude, raciocinio, pergunta, ajuda, requisicao, busca, norma, indexar, medirBusca);
     }
 
     private static string Valor(IReadOnlyList<string> args, ref int i)

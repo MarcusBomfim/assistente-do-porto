@@ -33,6 +33,16 @@ public sealed class ArgumentosTestes
         Assert.Equal("2 ternos amanhã", Argumentos.Ler(["--requisicao", "2 ternos amanhã"]).Requisicao);
     }
 
+    [Fact]
+    public void Le_os_comandos_das_normas()
+    {
+        Assert.Equal("portaló", Argumentos.Ler(["--busca", "portaló"]).Busca);
+        Assert.Equal("o vigia tem cadeira?", Argumentos.Ler(["--norma", "o vigia tem cadeira?"]).Norma);
+        Assert.True(Argumentos.Ler(["--indexar"]).Indexar);
+        Assert.True(Argumentos.Ler(["--medir-busca"]).MedirBusca);
+        Assert.False(Argumentos.Ler([]).Indexar);
+    }
+
     [Theory]
     [InlineData("--esforco", "altissimo")]
     [InlineData("--modelo")]

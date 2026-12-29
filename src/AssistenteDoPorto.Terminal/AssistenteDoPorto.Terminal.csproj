@@ -10,6 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AssistenteDoPorto.Claude\AssistenteDoPorto.Claude.csproj" />
+    <ProjectReference Include="..\AssistenteDoPorto.Embeddings\AssistenteDoPorto.Embeddings.csproj" />
     <ProjectReference Include="..\AssistenteDoPorto.Nucleo\AssistenteDoPorto.Nucleo.csproj" />
+    <ProjectReference Include="..\AssistenteDoPorto.Postgres\AssistenteDoPorto.Postgres.csproj" />
   </ItemGroup>
 </Project>

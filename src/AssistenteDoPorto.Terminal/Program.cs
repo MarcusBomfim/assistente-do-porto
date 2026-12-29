@@ -1,6 +1,7 @@
 using Anthropic;
 using AssistenteDoPorto.Claude;
 using AssistenteDoPorto.Nucleo;
+using AssistenteDoPorto.Nucleo.Normas;
 using AssistenteDoPorto.Nucleo.Requisicoes;
 using AssistenteDoPorto.Terminal;
 
@@ -37,16 +38,43 @@ var assistente = new Assistente(modelo, TabelaDePrecos.Oficial, TimeProvider.Sys
     MostrarRaciocinio = argumentos.MostrarRaciocinio,
 };
 var leitor = new LeitorDeRequisicao(modelo, TabelaDePrecos.Oficial, TimeProvider.System, Instrucoes.DaRequisicao);
+
+// Parte 3: o modelo de embeddings roda aqui, o índice mora no Postgres.
+await using var montagem = MontagemDasNormas.Abrir();
+var normas = montagem.ParaASessao(modelo, TabelaDePrecos.Oficial, TimeProvider.System);
+
+if (argumentos.Indexar)
+{
+    return await Ferramentas.Indexar(montagem);
+}
+
+if (argumentos.MedirBusca)
+{
+    return await Ferramentas.MedirBusca(montagem, normas);
+}
+
 var sessao = new SessaoNoTerminal(
     assistente,
     leitor,
     Console.In,
     Console.Out,
     argumentos.Claude.Modelo,
-    argumentos.Claude.Esforco.ToString().ToLowerInvariant());
+    argumentos.Claude.Esforco.ToString().ToLowerInvariant(),
+    normas,
+    montagem.ProblemaDoModelo);
 
 // Ctrl+C com uma resposta chegando só interrompe a resposta; sem resposta, fecha o programa.
 Console.CancelKeyPress += (_, evento) => evento.Cancel = sessao.InterromperResposta();
+
+if (argumentos.Busca is { } busca)
+{
+    return await sessao.Buscar(busca) ? 0 : 1;
+}
+
+if (argumentos.Norma is { } norma)
+{
+    return await sessao.ConsultarNormas(norma) ? 0 : 1;
+}
 
 if (argumentos.Requisicao is { } requisicao)
 {

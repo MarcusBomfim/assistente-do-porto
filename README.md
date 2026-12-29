@@ -10,7 +10,7 @@ Ele usa só informação pública (a NR-29, a Lei dos Portos, a documentação d
 |---|---|---|
 | 1. Falando com o modelo | O pedido, as instruções do sistema, o histórico, o streaming, o raciocínio e o esforço, os tokens, o tempo, o custo e os erros | **Feita** |
 | 2. Saída estruturada | A requisição escrita do jeito do operador vira dados: esquema JSON, nulo em vez de inventar, cada valor com o trecho de onde saiu, regras no código | **Feita** |
-| 3. RAG nas normas | Dividir as normas em trechos, embeddings abertos rodando local, busca híbrida no PostgreSQL com pgvector, resposta com citação | |
+| 3. RAG nas normas | Extrair e cortar as normas pela estrutura, embeddings abertos rodando na máquina, busca híbrida no PostgreSQL com pgvector, fusão RRF, medir a busca de graça, resposta com citação | **Feita** |
 | 4. Avaliações | Um conjunto de perguntas, um modelo juiz, regressões medidas a cada mudança | |
 | 5. Ferramentas | O modelo consulta a API da Escala dos Avulsos, só leitura, com as entradas validadas | |
 | 6. Agentes | Trabalho em vários passos, aprovação humana para escrever, limite de passos | |
@@ -23,10 +23,11 @@ Os textos de estudo, na ordem:
 
 1. [Falando com o modelo](docs/estudo/parte-1-falando-com-o-modelo.md)
 2. [Do texto livre ao dado conferido](docs/estudo/parte-2-saida-estruturada.md)
+3. [Respostas com fonte: busca nas normas e citação](docs/estudo/parte-3-respostas-com-fonte.md)
 
 ## Como rodar
 
-Precisa do .NET 10.
+Precisa do .NET 10. Para a Parte 3, também do Docker (para o Postgres) e de 470 MB para o modelo de embeddings.
 
 ### Credenciais
 
@@ -48,6 +49,28 @@ Na conversa: `/nova` começa outra, `/raciocinio` mostra ou esconde o resumo do 
 
 Da Parte 2: `/requisicao` lê um pedido de mão de obra escrito do seu jeito e pergunta o que faltar; `/esquema` mostra o esquema JSON que o modelo segue.
 
+Da Parte 3: `/busca <texto>` mostra os trechos que a busca acha nas normas, com a posição em cada busca, sem custo; `/norma <pergunta>` responde com base nos trechos e lista as fontes citadas.
+
+### As normas (Parte 3)
+
+Uma vez, para preparar (nada disso chama a API):
+
+```
+docker compose up -d
+powershell -ExecutionPolicy Bypass -File ferramentas/baixar-modelo.ps1
+dotnet run --project src/AssistenteDoPorto.Terminal -- --indexar
+```
+
+O primeiro comando sobe o Postgres com pgvector em `127.0.0.1:5433`. O segundo baixa o `multilingual-e5-small` de um commit fixo e confere o SHA-256. O terceiro corta as normas em 411 trechos, faz os vetores (cerca de 30 s) e guarda tudo no banco. Rodar de novo não refaz nada se as normas e o modelo não mudaram.
+
+```
+dotnet run --project src/AssistenteDoPorto.Terminal -- --medir-busca
+dotnet run --project src/AssistenteDoPorto.Terminal -- --busca "o vigia tem direito a uma cadeira?"
+dotnet run --project src/AssistenteDoPorto.Terminal -- --norma "o vigia tem direito a uma cadeira?"
+```
+
+Só o último chama a API. Os textos das normas, e de onde vieram, estão em [fontes/](fontes/LEIA-ME.md).
+
 Opções:
 
 ```
@@ -65,7 +88,7 @@ Depois de cada resposta aparecem o tempo até a primeira palavra, o tempo total,
 dotnet test --solution AssistenteDoPorto.slnx
 ```
 
-Os testes não chamam a API: não precisam de credencial e não custam nada (ADR-0006).
+Os testes não chamam a API: não precisam de credencial e não custam nada (ADR-0006). Os da Parte 3 que usam o modelo de embeddings ou o Postgres são pulados quando eles não estão na máquina, e falham no CI, que sobe os dois.
 
 ## Estrutura
 
@@ -73,12 +96,21 @@ Os testes não chamam a API: não precisam de credencial e não custam nada (ADR
 src/
   AssistenteDoPorto.Nucleo/      a conversa, o caso de uso, o custo e o tempo; não conhece o SDK
     Requisicoes/                 Parte 2: o esquema, o rascunho, o validador e o leitor de requisições
+    Normas/                      Parte 3: o corte, a busca, a fusão, a medição e a consulta com citação
   AssistenteDoPorto.Claude/      o adaptador: implementa a porta com o SDK oficial da Anthropic
+  AssistenteDoPorto.Embeddings/  Parte 3: o multilingual-e5-small rodando com o ONNX Runtime
+  AssistenteDoPorto.Postgres/    Parte 3: o índice no Postgres, com pgvector e a busca textual
   AssistenteDoPorto.Terminal/    o programa de linha de comando
 tests/
-  ...Nucleo.Testes/              com um modelo e um relógio de mentira
+  ...Nucleo.Testes/              com um modelo, um relógio e um gerador de vetores de mentira
   ...Claude.Testes/              com o SDK de verdade e uma API de mentira que toca gravações SSE
   ...Terminal.Testes/            com a entrada e a saída em memória
+  ...Embeddings.Testes/          as contas do gerador e o modelo de verdade
+  ...Postgres.Testes/            o índice num banco só dos testes, e a trava da medição
+  Compartilhado/                 pular na máquina, falhar no CI
+fontes/                          Parte 3: a Lei 12.815 e a NR-29 em texto, e de onde vieram
+ferramentas/                     o extrator das fontes e o script que baixa o modelo
+modelos/                         o modelo de embeddings (fora do git)
 docs/
   estudo/                        o texto de cada parte
   adr/                           as decisões
@@ -96,3 +128,9 @@ docs/
 8. [Nulo em vez de inventar, e cada valor com o trecho de onde saiu](docs/adr/0008-nulo-em-vez-de-inventar.md)
 9. [O que é do modelo e o que é do código](docs/adr/0009-o-que-e-do-modelo-e-o-que-e-do-codigo.md)
 10. [O esquema nasce do domínio, e é conferido no build](docs/adr/0010-o-esquema-nasce-do-dominio.md)
+11. [As normas entram como texto conferido e são cortadas pela estrutura delas](docs/adr/0011-as-normas-cortadas-pela-estrutura.md)
+12. [Os vetores são feitos na máquina, por um modelo aberto, e o índice tem versão](docs/adr/0012-embeddings-na-maquina-e-a-versao-do-indice.md)
+13. [O índice mora no Postgres, com pgvector e a busca textual do próprio banco](docs/adr/0013-postgres-com-pgvector-e-busca-textual.md)
+14. [As duas buscas se juntam pela posição, e o que a pergunta cita vem primeiro](docs/adr/0014-fusao-pela-posicao-e-referencia-primeiro.md)
+15. [Os trechos vão como resultados de busca com citação, e cada consulta vai sozinha](docs/adr/0015-citacoes-e-consulta-sem-historico.md)
+16. [A busca se mede antes do modelo, de graça, com perguntas de referência](docs/adr/0016-medir-a-busca-de-graca.md)
