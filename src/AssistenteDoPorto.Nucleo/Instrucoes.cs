@@ -13,6 +13,9 @@ public static class Instrucoes
     /// <summary>As instruções do leitor de requisições (Parte 2).</summary>
     public static string DaRequisicao { get; } = Ler("instrucoes-da-requisicao.md");
 
+    /// <summary>As instruções da consulta às normas, com as fontes citadas (Parte 3).</summary>
+    public static string DaConsulta { get; } = Ler("instrucoes-da-consulta.md");
+
     private static string Ler(string nome)
     {
         using var fluxo = typeof(Instrucoes).Assembly.GetManifestResourceStream(nome)

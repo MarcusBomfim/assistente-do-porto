@@ -97,3 +97,44 @@ internal sealed record Passo(EventoDaResposta? Evento, TimeSpan Antes = default,
 {
     public static Passo Falhar(Exception falha) => new(null, Falha: falha);
 }
+
+/// <summary>
+/// Embeddings de mentira: cada palavra cai numa posição do vetor (um "saco de
+/// palavras"). Textos com palavras em comum ficam próximos, o bastante para
+/// testar a busca sem o modelo de 470 MB. Guarda os lotes que recebeu.
+/// </summary>
+internal sealed class GeradorDeMentira(string nome = "mentira") : AssistenteDoPorto.Nucleo.Normas.IGeradorDeEmbeddings
+{
+    public string Nome => nome;
+
+    public int Dimensoes => 64;
+
+    public List<int> Lotes { get; } = [];
+
+    public List<string> Perguntas { get; } = [];
+
+    public Task<IReadOnlyList<float[]>> Passagens(IReadOnlyList<string> textos, CancellationToken cancelamento)
+    {
+        Lotes.Add(textos.Count);
+        return Task.FromResult<IReadOnlyList<float[]>>([.. textos.Select(Vetor)]);
+    }
+
+    public Task<float[]> Pergunta(string texto, CancellationToken cancelamento)
+    {
+        Perguntas.Add(texto);
+        return Task.FromResult(Vetor(texto));
+    }
+
+    public float[] Vetor(string texto)
+    {
+        var vetor = new float[Dimensoes];
+        foreach (var palavra in AssistenteDoPorto.Nucleo.Normas.Palavras.QueContam(texto))
+        {
+            // Um hash estável entre execuções (o string.GetHashCode muda a cada uma).
+            var posicao = palavra.Aggregate(17u, (h, c) => (h * 31) + c) % (uint)Dimensoes;
+            vetor[posicao] += 1;
+        }
+
+        return vetor;
+    }
+}

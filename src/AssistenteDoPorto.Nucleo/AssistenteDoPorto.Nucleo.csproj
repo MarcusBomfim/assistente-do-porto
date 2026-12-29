@@ -10,5 +10,9 @@
   <ItemGroup>
     <EmbeddedResource Include="instrucoes-do-sistema.md" LogicalName="instrucoes-do-sistema.md" />
     <EmbeddedResource Include="instrucoes-da-requisicao.md" LogicalName="instrucoes-da-requisicao.md" />
+    <EmbeddedResource Include="instrucoes-da-consulta.md" LogicalName="instrucoes-da-consulta.md" />
+    <!-- As normas extraídas dos originais oficiais (ADR-0011). -->
+    <EmbeddedResource Include="..\..\fontes\*.txt" LogicalName="fontes/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Normas\perguntas-de-referencia.json" LogicalName="perguntas-de-referencia.json" />
   </ItemGroup>
 </Project>

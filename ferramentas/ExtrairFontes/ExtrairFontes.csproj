@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Ferramenta de quem mantém o projeto, não do assistente: tira o texto dos
+    originais oficiais (a página da Lei 12.815 no Planalto e o PDF da NR-29 no
+    gov.br) e grava em fontes/, um parágrafo por linha (ADR-0011).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>AssistenteDoPorto.Ferramentas</RootNamespace>
+    <AssemblyName>extrair-fontes</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+</Project>

@@ -46,6 +46,17 @@ public sealed record TrechoDeTexto(string Texto) : EventoDaResposta;
 /// <summary>Um pedaço do resumo do raciocínio (só quando pedido).</summary>
 public sealed record TrechoDeRaciocinio(string Texto) : EventoDaResposta;
 
+/// <summary>
+/// O trecho de texto que acabou de chegar foi tirado destes documentos (Parte 3).
+/// Vem logo depois do texto citado, para a marca [1] aparecer no lugar certo.
+/// </summary>
+/// <param name="Documentos">A posição de cada documento no pedido, a contar de zero.</param>
+public sealed record MarcaDeCitacao(IReadOnlyList<int> Documentos) : EventoDaResposta;
+
+/// <param name="Documento">A posição do documento citado no pedido, a contar de zero.</param>
+/// <param name="TextoCitado">Os parágrafos citados, como estavam no documento. A API não cobra estes tokens.</param>
+public sealed record Citacao(int Documento, string TextoCitado);
+
 /// <summary>O fim da resposta, com tudo o que o modelo devolveu.</summary>
 /// <param name="ModeloQueRespondeu">
 /// Quem respondeu de fato. Pode ser outro modelo que o pedido, quando o primeiro
@@ -57,7 +68,11 @@ public sealed record RespostaCompleta(
     UsoDeTokens Uso,
     MotivoDeParada Motivo,
     string ModeloQueRespondeu,
-    string? ExplicacaoDaRecusa = null) : EventoDaResposta;
+    string? ExplicacaoDaRecusa = null) : EventoDaResposta
+{
+    /// <summary>De onde saiu cada frase da resposta, quando o pedido levou documentos (Parte 3).</summary>
+    public IReadOnlyList<Citacao> Citacoes { get; init; } = [];
+}
 
 /// <summary>
 /// Os tokens que a API cobrou neste pedido. <see cref="Saida"/> inclui os tokens

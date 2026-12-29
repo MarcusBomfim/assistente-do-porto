@@ -1,0 +1,110 @@
+[
+  {
+    "pergunta": "o vigia tem direito a uma cadeira para sentar?",
+    "esperados": ["nr-29:29.21.3"],
+    "tipo": "sentido",
+    "porque": "A norma diz 'assento com encosto'; a pergunta diz 'cadeira'. Nenhuma palavra importante em comum."
+  },
+  {
+    "pergunta": "posso trabalhar em outra função sem precisar fazer um registro novo?",
+    "esperados": ["lei-12815:art-40#2"],
+    "tipo": "sentido",
+    "porque": "O § 5º do Art. 40 fala em 'desempenhar quaisquer das atividades' e 'vedada a exigência de novo registro'."
+  },
+  {
+    "pergunta": "o que diz o item 29.16.3?",
+    "esperados": ["nr-29:29.16.3"],
+    "tipo": "referencia",
+    "porque": "A pergunta dá o endereço. O número não tem sentido para um vetor."
+  },
+  {
+    "pergunta": "quando a pilha de contêineres é alta, como o trabalhador sobe nela?",
+    "esperados": ["nr-29:29.16.3"],
+    "tipo": "sentido",
+    "porque": "O item 29.16.3 manda usar cesto suspenso ou gaiola acima de dois contêineres."
+  },
+  {
+    "pergunta": "quantas horas tem o curso para mexer com carga perigosa?",
+    "esperados": ["nr-29:29.27.6"],
+    "tipo": "sentido",
+    "porque": "O 29.27.6 diz 'treinamento ... de vinte horas': 'curso' e 'mexer' não aparecem."
+  },
+  {
+    "pergunta": "com quanto tempo de antecedência o OGMO recebe os documentos da carga perigosa antes da escalação?",
+    "esperados": ["nr-29:29.27.7"],
+    "tipo": "palavras",
+    "porque": "Quase as mesmas palavras do 29.27.7: a busca por palavras deve bastar."
+  },
+  {
+    "pergunta": "o OGMO pode ter lucro?",
+    "esperados": ["lei-12815:art-39"],
+    "tipo": "sentido",
+    "porque": "O Art. 39 diz 'vedado ter fins lucrativos'. 'Lucro' e 'lucrativos' têm o mesmo radical, mas não são a mesma palavra."
+  },
+  {
+    "pergunta": "quem cuida do cadastro e do registro dos avulsos?",
+    "esperados": ["lei-12815:art-41", "lei-12815:art-42"],
+    "tipo": "palavras",
+    "porque": "O Art. 41 trata do cadastro e o Art. 42 do registro; qualquer um responde."
+  },
+  {
+    "pergunta": "quem decide a composição do terno e a remuneração do avulso?",
+    "esperados": ["lei-12815:art-43"],
+    "tipo": "palavras",
+    "porque": "O Art. 43 manda negociar entre as entidades dos trabalhadores e dos tomadores."
+  },
+  {
+    "pergunta": "o operador pode contratar trabalhador temporário em vez do avulso?",
+    "esperados": ["lei-12815:art-40#2"],
+    "tipo": "palavras",
+    "porque": "O § 3º do Art. 40 proíbe o regime de trabalho temporário da Lei 6.019."
+  },
+  {
+    "pergunta": "quem é obrigado a fornecer o equipamento de proteção para o avulso?",
+    "esperados": ["nr-29:29.3.2", "nr-29:29.3.3"],
+    "tipo": "sentido",
+    "porque": "As competências do operador (29.3.2) e do OGMO (29.3.3) falam do EPI."
+  },
+  {
+    "pergunta": "quanto tempo dá para trabalhar dentro da câmara fria?",
+    "esperados": ["nr-29:anexo-iii", "nr-29:29.24.2"],
+    "tipo": "sentido",
+    "porque": "O 29.24.2 manda seguir o regime do Anexo III; o anexo tem os tempos. 'Câmara fria' não está no texto: lá é 'local frigorificado'."
+  },
+  {
+    "pergunta": "qual a iluminação mínima no local de operação à noite?",
+    "esperados": ["nr-29:29.22.1"],
+    "tipo": "palavras",
+    "porque": "O 29.22.1 dá o mínimo de 50 lux."
+  },
+  {
+    "pergunta": "tem que ter ambulância ou socorrista durante a operação no berço?",
+    "esperados": ["nr-29:29.26.2", "nr-29:29.26.1"],
+    "tipo": "sentido",
+    "porque": "O 29.26.2 exige um integrante do serviço de atendimento a urgência no local; 'ambulância' e 'socorrista' não aparecem."
+  },
+  {
+    "pergunta": "quanto tempo dura o mandato de quem é eleito para a CPATP?",
+    "esperados": ["nr-29:29.7.4"],
+    "tipo": "palavras",
+    "porque": "O 29.7.4: dois anos, uma reeleição."
+  },
+  {
+    "pergunta": "o barco que leva o trabalhador até o navio fundeado precisa seguir alguma regra?",
+    "esperados": ["nr-29:29.23.1"],
+    "tipo": "sentido",
+    "porque": "O 29.23.1 fala em 'embarcações que fizerem o transporte de trabalhadores' e nas NORMAM."
+  },
+  {
+    "pergunta": "o que é portaló?",
+    "esperados": ["nr-29:glossario:portalo"],
+    "tipo": "palavras",
+    "porque": "A definição está no glossário; 'portaló' é palavra rara, e a busca por palavras deve achar sozinha."
+  },
+  {
+    "pergunta": "o que diz o art. 39 sobre o OGMO?",
+    "esperados": ["lei-12815:art-39"],
+    "tipo": "referencia",
+    "porque": "A pergunta dá o artigo."
+  }
+]

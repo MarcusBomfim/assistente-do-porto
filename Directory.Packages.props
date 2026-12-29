@@ -8,5 +8,12 @@
     <!-- O SDK oficial da Anthropic para C#. Só o adaptador (AssistenteDoPorto.Claude) o referencia. -->
     <PackageVersion Include="Anthropic" Version="13.25.0" />
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.2" />
+    <!-- Parte 3: o índice das normas. -->
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageVersion Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
+    <PackageVersion Include="Npgsql" Version="11.0.0" />
+    <PackageVersion Include="Pgvector" Version="0.3.2" />
+    <!-- Só a ferramenta que extrai o texto do PDF da NR-29. -->
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 </Project>
