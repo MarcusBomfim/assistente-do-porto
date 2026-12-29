@@ -53,6 +53,28 @@ if (argumentos.MedirBusca)
     return await Ferramentas.MedirBusca(montagem, normas);
 }
 
+// Parte 4: a avaliação. O juiz é outro ModeloClaude, com as opções do juiz.
+if (argumentos.Avaliacao is { } opcoesDaAvaliacao)
+{
+    using var parar = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, evento) =>
+    {
+        evento.Cancel = true;
+        parar.Cancel();
+    };
+
+    var avaliacao = new AvaliacaoNoTerminal(
+        opcoesDaAvaliacao,
+        argumentos.Claude.Modelo,
+        modeloDoJuiz => new ModeloClaude(cliente, OpcoesDoClaude.DoJuiz with { Modelo = modeloDoJuiz }),
+        normas,
+        montagem.ProblemaDoModelo,
+        Console.Out,
+        Console.Error);
+
+    return await avaliacao.Executar(parar.Token);
+}
+
 var sessao = new SessaoNoTerminal(
     assistente,
     leitor,

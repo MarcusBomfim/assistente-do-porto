@@ -11,7 +11,7 @@ Ele usa só informação pública (a NR-29, a Lei dos Portos, a documentação d
 | 1. Falando com o modelo | O pedido, as instruções do sistema, o histórico, o streaming, o raciocínio e o esforço, os tokens, o tempo, o custo e os erros | **Feita** |
 | 2. Saída estruturada | A requisição escrita do jeito do operador vira dados: esquema JSON, nulo em vez de inventar, cada valor com o trecho de onde saiu, regras no código | **Feita** |
 | 3. RAG nas normas | Extrair e cortar as normas pela estrutura, embeddings abertos rodando na máquina, busca híbrida no PostgreSQL com pgvector, fusão RRF, medir a busca de graça, resposta com citação | **Feita** |
-| 4. Avaliações | Um conjunto de perguntas, um modelo juiz, regressões medidas a cada mudança | |
+| 4. Avaliações | Casos com o que se espera, notas que o código dá sozinho, um modelo juiz que prova o que diz e é calibrado contra uma pessoa, ajuste e conferência separados, intervalos e comparação pareada | **Feita** |
 | 5. Ferramentas | O modelo consulta a API da Escala dos Avulsos, só leitura, com as entradas validadas | |
 | 6. Agentes | Trabalho em vários passos, aprovação humana para escrever, limite de passos | |
 | 7. Segurança | Injeção de prompt, LGPD, limites de uso | |
@@ -24,6 +24,7 @@ Os textos de estudo, na ordem:
 1. [Falando com o modelo](docs/estudo/parte-1-falando-com-o-modelo.md)
 2. [Do texto livre ao dado conferido](docs/estudo/parte-2-saida-estruturada.md)
 3. [Respostas com fonte: busca nas normas e citação](docs/estudo/parte-3-respostas-com-fonte.md)
+4. [Avaliações: medir a resposta antes de mudar o assistente](docs/estudo/parte-4-avaliacoes-com-juiz.md)
 
 ## Como rodar
 
@@ -82,6 +83,21 @@ dotnet run --project src/AssistenteDoPorto.Terminal -- --ajuda
 
 Depois de cada resposta aparecem o tempo até a primeira palavra, o tempo total, os tokens e o custo estimado. Uma pergunta simples custa por volta de um centavo de dólar; uma leitura de requisição, parecido.
 
+### As avaliações (Parte 4)
+
+Precisam do banco e do índice da Parte 3. Nada que custa roda sem `--confirmar`: sem ele, o programa mostra o plano e o custo medido.
+
+```
+dotnet run --project src/AssistenteDoPorto.Terminal -- --casos
+dotnet run --project src/AssistenteDoPorto.Terminal -- --calibrar-juiz --limite 4 --confirmar
+dotnet run --project src/AssistenteDoPorto.Terminal -- --avaliar --limite 8 --confirmar
+dotnet run --project src/AssistenteDoPorto.Terminal -- --avaliar
+dotnet run --project src/AssistenteDoPorto.Terminal -- --relatorio
+dotnet run --project src/AssistenteDoPorto.Terminal -- --comparar baseline v1
+```
+
+O primeiro lista os 39 casos. O segundo põe o juiz (Claude Sonnet 5.6) para julgar 4 respostas rotuladas à mão. O terceiro é o piloto: um caso de cada tipo, para medir o custo. O quarto mostra o plano da rodada inteira com o custo medido. Os dois últimos leem os arquivos de `.claude/hillclimb/norma/` e não custam nada. O caminho completo está no [texto de estudo](docs/estudo/parte-4-avaliacoes-com-juiz.md#9-como-rodar).
+
 ### Testes
 
 ```
@@ -97,6 +113,7 @@ src/
   AssistenteDoPorto.Nucleo/      a conversa, o caso de uso, o custo e o tempo; não conhece o SDK
     Requisicoes/                 Parte 2: o esquema, o rascunho, o validador e o leitor de requisições
     Normas/                      Parte 3: o corte, a busca, a fusão, a medição e a consulta com citação
+    Avaliacoes/                  Parte 4: os casos, o juiz, a rodada, as contas e a calibração
   AssistenteDoPorto.Claude/      o adaptador: implementa a porta com o SDK oficial da Anthropic
   AssistenteDoPorto.Embeddings/  Parte 3: o multilingual-e5-small rodando com o ONNX Runtime
   AssistenteDoPorto.Postgres/    Parte 3: o índice no Postgres, com pgvector e a busca textual
@@ -111,6 +128,7 @@ tests/
 fontes/                          Parte 3: a Lei 12.815 e a NR-29 em texto, e de onde vieram
 ferramentas/                     o extrator das fontes e o script que baixa o modelo
 modelos/                         o modelo de embeddings (fora do git)
+.claude/hillclimb/norma/         Parte 4: as rodadas de avaliação (só as notas vão para o Git)
 docs/
   estudo/                        o texto de cada parte
   adr/                           as decisões
@@ -134,3 +152,9 @@ docs/
 14. [As duas buscas se juntam pela posição, e o que a pergunta cita vem primeiro](docs/adr/0014-fusao-pela-posicao-e-referencia-primeiro.md)
 15. [Os trechos vão como resultados de busca com citação, e cada consulta vai sozinha](docs/adr/0015-citacoes-e-consulta-sem-historico.md)
 16. [A busca se mede antes do modelo, de graça, com perguntas de referência](docs/adr/0016-medir-a-busca-de-graca.md)
+17. [Cada nota mede uma coisa só, e o código dá as que sabe dar](docs/adr/0017-o-que-se-mede-e-quem-mede.md)
+18. [O juiz é outro modelo, faz duas perguntas separadas e precisa provar o que diz](docs/adr/0018-o-juiz-e-outro-modelo-com-prova.md)
+19. [O juiz só vale depois de concordar com uma pessoa em exemplos conhecidos](docs/adr/0019-calibrar-o-juiz.md)
+20. [Os casos se dividem em ajuste e conferência uma vez, e não mudam de lado](docs/adr/0020-ajuste-e-conferencia.md)
+21. [A rodada mostra o plano antes de gastar, grava cada caso e retoma de onde parou](docs/adr/0021-a-rodada-grava-e-retoma.md)
+22. [Uma diferença só conta se passar do ruído, e a comparação é caso a caso](docs/adr/0022-ruido-e-comparacao-pareada.md)

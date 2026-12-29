@@ -486,3 +486,11 @@ $RECYCLE.BIN/
 
 # Parte 3: o modelo de embeddings (470 MB) é baixado por ferramentas/baixar-modelo.ps1.
 modelos/
+
+# Parte 4: das rodadas de avaliação, vão para o Git só as notas (results.jsonl,
+# errors.jsonl, _state.json). As conversas e as respostas inteiras ficam na máquina.
+.claude/hillclimb/**/traces/
+.claude/hillclimb/**/respostas.jsonl
+.claude/hillclimb/**/report.html
+.claude/hillclimb/**/state.json
+.claude/hillclimb/**/trajectory/
