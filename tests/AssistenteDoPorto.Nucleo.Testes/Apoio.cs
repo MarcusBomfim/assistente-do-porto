@@ -10,7 +10,12 @@ internal sealed class RelogioDeTeste : TimeProvider
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
+    /// <summary>O instante "agora" dos testes: terça-feira, 22/12/2026, 14h05 em Brasília.</summary>
+    public static readonly DateTimeOffset Inicio = new(2026, 12, 22, 14, 5, 0, TimeSpan.FromHours(-3));
+
     public override long GetTimestamp() => _agora;
+
+    public override DateTimeOffset GetUtcNow() => Inicio.ToUniversalTime() + TimeSpan.FromTicks(_agora);
 
     public void Avancar(TimeSpan tempo) => _agora += tempo.Ticks;
 }
@@ -22,8 +27,27 @@ internal sealed class RelogioDeTeste : TimeProvider
 internal sealed class ModeloDeMentira(RelogioDeTeste? relogio = null) : IModeloDeLinguagem
 {
     private readonly Queue<IReadOnlyList<Passo>> _roteiros = new();
+    private readonly Queue<RespostaEmJson> _respostasEmJson = new();
 
     public List<PedidoAoModelo> Recebidos { get; } = [];
+
+    public List<PedidoEmJson> RecebidosEmJson { get; } = [];
+
+    public ModeloDeMentira ResponderEmJson(string? json, MotivoDeParada motivo = MotivoDeParada.Terminou, UsoDeTokens? uso = null)
+    {
+        _respostasEmJson.Enqueue(new RespostaEmJson(json, uso ?? new UsoDeTokens(1_500, 400), motivo, "claude-opus-5-6"));
+
+        return this;
+    }
+
+    public async Task<RespostaEmJson> ResponderEmJson(PedidoEmJson pedido, CancellationToken cancelamento)
+    {
+        RecebidosEmJson.Add(pedido);
+        await Task.Yield();
+        relogio?.Avancar(TimeSpan.FromSeconds(2));
+
+        return _respostasEmJson.Dequeue();
+    }
 
     public ModeloDeMentira Responder(params Passo[] passos)
     {

@@ -108,4 +108,7 @@ public sealed record ResumoDaSessao(int Pedidos, UsoDeTokens Uso, decimal Custo,
 
     public ResumoDaSessao Somar(UsoDeTokens uso, decimal? custo) =>
         new(Pedidos + 1, Uso + uso, Custo + (custo ?? 0m), CustoConhecido && custo is not null);
+
+    public ResumoDaSessao Juntar(ResumoDaSessao outro) =>
+        new(Pedidos + outro.Pedidos, Uso + outro.Uso, Custo + outro.Custo, CustoConhecido && outro.CustoConhecido);
 }

@@ -15,7 +15,23 @@ public interface IModeloDeLinguagem
     /// </summary>
     /// <exception cref="FalhaDoModelo">A resposta não veio, e por quê.</exception>
     IAsyncEnumerable<EventoDaResposta> Responder(PedidoAoModelo pedido, CancellationToken cancelamento);
+
+    /// <summary>
+    /// Responde com um JSON que segue o esquema do pedido (saída estruturada,
+    /// ADR-0007). Sem streaming: quem usa precisa do objeto inteiro, e não de
+    /// pedaços para mostrar.
+    /// </summary>
+    /// <exception cref="FalhaDoModelo">A resposta não veio, e por quê.</exception>
+    Task<RespostaEmJson> ResponderEmJson(PedidoEmJson pedido, CancellationToken cancelamento);
 }
+
+/// <param name="Instrucoes">As instruções do sistema da tarefa, fixas (ADR-0003).</param>
+/// <param name="Mensagem">O que muda a cada pedido: os dados de referência e o texto a ler.</param>
+/// <param name="Esquema">O esquema JSON que a resposta tem de seguir.</param>
+public sealed record PedidoEmJson(string Instrucoes, string Mensagem, System.Text.Json.Nodes.JsonObject Esquema);
+
+/// <param name="Json">O JSON da resposta; nulo quando ela não terminou bem (veja o motivo).</param>
+public sealed record RespostaEmJson(string? Json, UsoDeTokens Uso, MotivoDeParada Motivo, string ModeloQueRespondeu);
 
 /// <param name="Instrucoes">As instruções do sistema: quem o assistente é e como responde.</param>
 /// <param name="Historico">A conversa inteira, terminando na pergunta nova.</param>
@@ -68,6 +84,12 @@ public enum MotivoDeParada
 
     /// <summary>O modelo recusou responder.</summary>
     Recusou,
+
+    /// <summary>
+    /// Pediu-se JSON com esquema e a saída não conseguiu seguir o esquema
+    /// (`schema_enforcement_failed`). A resposta é cobrada e deve ser jogada fora.
+    /// </summary>
+    EsquemaNaoCumprido,
 
     /// <summary>Um motivo que este assistente ainda não trata.</summary>
     Outro,

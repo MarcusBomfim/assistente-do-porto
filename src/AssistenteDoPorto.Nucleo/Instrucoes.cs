@@ -10,6 +10,9 @@ public static class Instrucoes
 {
     public static string DoSistema { get; } = Ler("instrucoes-do-sistema.md");
 
+    /// <summary>As instruções do leitor de requisições (Parte 2).</summary>
+    public static string DaRequisicao { get; } = Ler("instrucoes-da-requisicao.md");
+
     private static string Ler(string nome)
     {
         using var fluxo = typeof(Instrucoes).Assembly.GetManifestResourceStream(nome)
