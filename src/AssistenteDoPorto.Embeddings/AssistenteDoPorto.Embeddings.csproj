@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    O adaptador dos embeddings (ADR-0012): roda o multilingual-e5-small na
+    própria máquina, com o ONNX Runtime. É o único projeto que conhece o ONNX e
+    o tokenizador; o núcleo só vê IGeradorDeEmbeddings.
+  -->
+  <PropertyGroup>
+    <RootNamespace>AssistenteDoPorto.Embeddings</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AssistenteDoPorto.Embeddings.Testes" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AssistenteDoPorto.Nucleo\AssistenteDoPorto.Nucleo.csproj" />
+  </ItemGroup>
+</Project>

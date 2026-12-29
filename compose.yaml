@@ -1,0 +1,26 @@
+# O banco do índice das normas (Parte 3, ADR-0013): Postgres com a extensão
+# pgvector. Só para a máquina de quem estuda: a senha é de desenvolvimento e a
+# porta só escuta no próprio computador.
+#
+#   docker compose up -d
+services:
+  banco:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_USER: porto
+      POSTGRES_PASSWORD: porto-local
+      POSTGRES_DB: normas
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # A partir do Postgres 18 a imagem guarda os dados numa subpasta com a
+      # versão; por isso o volume monta a pasta de cima.
+      - normas:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U porto -d normas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  normas:

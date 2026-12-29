@@ -1,12 +1,19 @@
 <Solution>
+  <Folder Name="/ferramentas/">
+    <Project Path="ferramentas/ExtrairFontes/ExtrairFontes.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/AssistenteDoPorto.Claude/AssistenteDoPorto.Claude.csproj" />
+    <Project Path="src/AssistenteDoPorto.Embeddings/AssistenteDoPorto.Embeddings.csproj" />
     <Project Path="src/AssistenteDoPorto.Nucleo/AssistenteDoPorto.Nucleo.csproj" />
+    <Project Path="src/AssistenteDoPorto.Postgres/AssistenteDoPorto.Postgres.csproj" />
     <Project Path="src/AssistenteDoPorto.Terminal/AssistenteDoPorto.Terminal.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AssistenteDoPorto.Claude.Testes/AssistenteDoPorto.Claude.Testes.csproj" />
+    <Project Path="tests/AssistenteDoPorto.Embeddings.Testes/AssistenteDoPorto.Embeddings.Testes.csproj" />
     <Project Path="tests/AssistenteDoPorto.Nucleo.Testes/AssistenteDoPorto.Nucleo.Testes.csproj" />
+    <Project Path="tests/AssistenteDoPorto.Postgres.Testes/AssistenteDoPorto.Postgres.Testes.csproj" />
     <Project Path="tests/AssistenteDoPorto.Terminal.Testes/AssistenteDoPorto.Terminal.Testes.csproj" />
   </Folder>
 </Solution>

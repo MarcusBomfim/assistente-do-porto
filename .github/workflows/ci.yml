@@ -24,6 +24,24 @@ jobs:
     name: Build e testes
     runs-on: ubuntu-latest
 
+    # Parte 3: o mesmo Postgres com pgvector do compose.yaml, para os testes do
+    # índice. A imagem vai fixada pelo digest, como as actions pelo SHA. A senha é
+    # de um banco que só existe durante esta execução.
+    services:
+      banco:
+        image: pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+        env:
+          POSTGRES_USER: porto
+          POSTGRES_PASSWORD: porto-local
+          POSTGRES_DB: normas
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U porto -d normas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
     steps:
       # Actions fixadas por SHA de commit: uma tag pode ser movida, o SHA não.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -31,6 +49,18 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
         with:
           global-json-file: global.json
+
+      # O modelo de embeddings (470 MB) fica no cache entre execuções. A chave é
+      # o commit do modelo; o script confere o SHA-256 mesmo quando vem do cache.
+      - name: Cache do modelo de embeddings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: modelos/multilingual-e5-small
+          key: multilingual-e5-small-614241f622f53c4eeff9890bdc4f31cfecc418b3
+
+      - name: Baixar e conferir o modelo de embeddings
+        shell: pwsh
+        run: ./ferramentas/baixar-modelo.ps1
 
       - name: Restaurar dependências
         run: dotnet restore AssistenteDoPorto.slnx
@@ -41,5 +71,7 @@ jobs:
       - name: Compilar
         run: dotnet build AssistenteDoPorto.slnx --configuration Release --no-restore
 
+      # O GitHub põe CI=true: aqui, um teste sem o modelo ou sem o banco falha em
+      # vez de ser pulado (tests/Compartilhado/Recursos.cs).
       - name: Executar testes
         run: dotnet test --solution AssistenteDoPorto.slnx --configuration Release --no-build

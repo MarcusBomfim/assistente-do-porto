@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    O adaptador do índice (ADR-0013): Postgres com a extensão pgvector, a busca
+    por sentido e a busca por palavras no mesmo banco. O único projeto que
+    conhece o Npgsql; o núcleo só vê IIndiceDeTrechos.
+  -->
+  <PropertyGroup>
+    <RootNamespace>AssistenteDoPorto.Postgres</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Pgvector" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AssistenteDoPorto.Nucleo\AssistenteDoPorto.Nucleo.csproj" />
+  </ItemGroup>
+</Project>

@@ -198,4 +198,99 @@ public sealed class ModeloClaudeTestes
         Assert.Equal(["Começo da resposta"], recebidos);
         Assert.Equal(TipoDeFalha.Indisponivel, falha.Tipo);
     }
+
+    // Parte 3: os trechos das normas vão como resultados de busca, e a resposta volta com citações.
+
+    private static readonly PedidoAoModelo PerguntaComTrechos = new(
+        "Instruções da consulta.",
+        [
+            new MensagemDoTrabalhador(
+                "Como sobe na pilha de contêineres?",
+                [
+                    new DocumentoDeApoio("nr-29:29.16.3#1", "NR-29, item 29.16.3", ["29.16 Trabalho sobre contêineres", "29.16.3 Em atividades com trabalhadores sobre contêineres..."]),
+                    new DocumentoDeApoio("nr-29:29.16.3#2", "NR-29, item 29.16.3.1", ["29.16.3.1 A gaiola especialmente construída..."]),
+                ]),
+        ],
+        MostrarRaciocinio: false);
+
+    [Fact]
+    public async Task Os_trechos_vao_como_resultados_de_busca_com_citacao_ligada_e_a_pergunta_depois()
+    {
+        var api = new ApiDeMentira().ResponderComGravacao("resposta-com-citacoes.sse");
+
+        await Coletar(new ModeloClaude(api.Cliente(), new OpcoesDoClaude()), PerguntaComTrechos);
+
+        var corpo = JsonDocument.Parse(Assert.Single(api.Pedidos).Corpo).RootElement;
+        var conteudo = Assert.Single(corpo.GetProperty("messages").EnumerateArray()).GetProperty("content");
+        Assert.Equal(["search_result", "search_result", "text"], conteudo.EnumerateArray().Select(b => b.GetProperty("type").GetString()));
+
+        var primeiro = conteudo[0];
+        Assert.Equal("nr-29:29.16.3#1", primeiro.GetProperty("source").GetString());
+        Assert.Equal("NR-29, item 29.16.3", primeiro.GetProperty("title").GetString());
+        Assert.True(primeiro.GetProperty("citations").GetProperty("enabled").GetBoolean());
+        Assert.True(conteudo[1].GetProperty("citations").GetProperty("enabled").GetBoolean());
+        Assert.Equal(
+            ["29.16 Trabalho sobre contêineres", "29.16.3 Em atividades com trabalhadores sobre contêineres..."],
+            primeiro.GetProperty("content").EnumerateArray().Select(b => b.GetProperty("text").GetString()));
+        Assert.Equal("Como sobe na pilha de contêineres?", conteudo[2].GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task Sem_trechos_a_pergunta_vai_como_texto_simples()
+    {
+        var api = new ApiDeMentira().ResponderComGravacao("resposta-normal.sse");
+
+        await Coletar(new ModeloClaude(api.Cliente(), new OpcoesDoClaude()), PerguntaSimples);
+
+        var corpo = JsonDocument.Parse(Assert.Single(api.Pedidos).Corpo).RootElement;
+        var conteudo = Assert.Single(corpo.GetProperty("messages").EnumerateArray()).GetProperty("content");
+        Assert.Equal(JsonValueKind.String, conteudo.ValueKind);
+    }
+
+    [Fact]
+    public async Task A_marca_de_citacao_sai_quando_o_bloco_que_cita_termina()
+    {
+        var api = new ApiDeMentira().ResponderComGravacao("resposta-com-citacoes.sse");
+
+        var eventos = await Coletar(new ModeloClaude(api.Cliente(), new OpcoesDoClaude()), PerguntaComTrechos);
+
+        var semFim = eventos.Where(e => e is not RespostaCompleta).Select(e => e switch
+        {
+            TrechoDeTexto t => t.Texto,
+            MarcaDeCitacao m => $"[{string.Join(',', m.Documentos)}]",
+            _ => e.GetType().Name,
+        });
+        Assert.Equal(
+            ["Pela NR-29, item 29.16.3, ", "acima de dois contêineres o acesso é por cesto ou gaiola", "[0,1]", ". Confirme com o OGMO."],
+            semFim);
+    }
+
+    [Fact]
+    public async Task O_fim_traz_cada_citacao_com_o_documento_e_o_texto_citado()
+    {
+        var api = new ApiDeMentira().ResponderComGravacao("resposta-com-citacoes.sse");
+
+        var fim = (await Coletar(new ModeloClaude(api.Cliente(), new OpcoesDoClaude()), PerguntaComTrechos))
+            .OfType<RespostaCompleta>().Single();
+
+        Assert.Equal("Pela NR-29, item 29.16.3, acima de dois contêineres o acesso é por cesto ou gaiola. Confirme com o OGMO.", fim.Texto);
+        Assert.Equal(
+            [
+                new Citacao(0, "o acesso deve ser feito por meio de cesto ou gaiola"),
+                new Citacao(1, "A gaiola especialmente construída para o transporte de trabalhadores"),
+            ],
+            fim.Citacoes);
+        Assert.Equal(new UsoDeTokens(3_950, 180), fim.Uso);
+    }
+
+    [Fact]
+    public async Task Sem_documentos_a_resposta_nao_tem_citacoes()
+    {
+        var api = new ApiDeMentira().ResponderComGravacao("resposta-normal.sse");
+
+        var eventos = await Coletar(new ModeloClaude(api.Cliente(), new OpcoesDoClaude()), PerguntaSimples);
+
+        Assert.Empty(eventos.OfType<MarcaDeCitacao>());
+        Assert.Empty(eventos.OfType<RespostaCompleta>().Single().Citacoes);
+    }
 }

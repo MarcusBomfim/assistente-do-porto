@@ -32,10 +32,26 @@ public sealed class ModeloClaude(AnthropicClient cliente, OpcoesDoClaude opcoes)
             .CollectAsync(agregador)
             .GetAsyncEnumerator(cancelamento);
 
+        // Com documentos no pedido, a resposta vem em vários blocos de texto, e
+        // cada bloco que cita alguma coisa traz as citações em "citations_delta".
+        // A marca [1] só sai quando o bloco termina, depois do texto citado.
+        var citadosNoBloco = new SortedSet<int>();
+
         try
         {
             while (await Proximo(eventos, cancelamento))
             {
+                if (eventos.Current.TryPickContentBlockStop(out _))
+                {
+                    if (citadosNoBloco.Count > 0)
+                    {
+                        yield return new MarcaDeCitacao([.. citadosNoBloco]);
+                        citadosNoBloco.Clear();
+                    }
+
+                    continue;
+                }
+
                 if (!eventos.Current.TryPickContentBlockDelta(out var pedaco))
                 {
                     continue;
@@ -48,6 +64,11 @@ public sealed class ModeloClaude(AnthropicClient cliente, OpcoesDoClaude opcoes)
                 else if (pedaco.Delta.TryPickThinking(out var raciocinio) && raciocinio.Thinking.Length > 0)
                 {
                     yield return new TrechoDeRaciocinio(raciocinio.Thinking);
+                }
+                else if (pedaco.Delta.TryPickCitations(out var citacao)
+                    && citacao.Citation.TryPickBetaCitationSearchResultLocation(out var local))
+                {
+                    citadosNoBloco.Add((int)local.SearchResultIndex);
                 }
             }
         }
@@ -127,6 +148,22 @@ public sealed class ModeloClaude(AnthropicClient cliente, OpcoesDoClaude opcoes)
 
     private static BetaMessageParam ParaApi(Mensagem mensagem) => mensagem switch
     {
+        MensagemDoTrabalhador { Documentos: { Count: > 0 } documentos } pergunta => new BetaUserMessageParam
+        {
+            // Os trechos vão como resultados de busca, com a citação ligada em
+            // todos (a API recusa misturar ligada e desligada), e a pergunta
+            // depois deles (ADR-0015).
+            Content = documentos
+                .Select(documento => (BetaContentBlockParam)new BetaSearchResultBlockParam
+                {
+                    Source = documento.Id,
+                    Title = documento.Titulo,
+                    Content = [.. documento.Paragrafos.Select(paragrafo => new BetaTextBlockParam { Text = paragrafo })],
+                    Citations = new BetaCitationsConfigParam { Enabled = true },
+                })
+                .Append(new BetaTextBlockParam { Text = pergunta.Texto })
+                .ToList(),
+        },
         MensagemDoTrabalhador pergunta => new BetaUserMessageParam { Content = pergunta.Texto },
         // Os blocos voltam como vieram, inclusive o raciocínio com a assinatura (ADR-0002).
         MensagemDoAssistente resposta => new BetaAssistantMessageParam
@@ -139,12 +176,21 @@ public sealed class ModeloClaude(AnthropicClient cliente, OpcoesDoClaude opcoes)
     private static RespostaCompleta Concluir(BetaMessage mensagem)
     {
         var texto = new StringBuilder();
+        var citacoes = new List<Citacao>();
 
         foreach (var bloco in mensagem.Content)
         {
             if (bloco.TryPickText(out var trecho))
             {
                 texto.Append(trecho.Text);
+
+                foreach (var citacao in trecho.Citations ?? [])
+                {
+                    if (citacao.TryPickCitationSearchResultLocation(out var local))
+                    {
+                        citacoes.Add(new Citacao((int)local.SearchResultIndex, local.CitedText));
+                    }
+                }
             }
         }
 
@@ -156,7 +202,10 @@ public sealed class ModeloClaude(AnthropicClient cliente, OpcoesDoClaude opcoes)
             Uso(mensagem),
             motivo,
             mensagem.Model.Raw(),
-            motivo == MotivoDeParada.Recusou ? (mensagem.StopDetails is { } detalhes && detalhes.TryPickRefusal(out var recusa) ? recusa.Explanation : null) : null);
+            motivo == MotivoDeParada.Recusou ? (mensagem.StopDetails is { } detalhes && detalhes.TryPickRefusal(out var recusa) ? recusa.Explanation : null) : null)
+        {
+            Citacoes = citacoes,
+        };
     }
 
     private static MotivoDeParada Motivo(BetaMessage mensagem) => mensagem.StopReason?.Raw() switch
