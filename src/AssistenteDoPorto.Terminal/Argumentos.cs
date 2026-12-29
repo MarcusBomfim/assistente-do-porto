@@ -5,7 +5,8 @@ namespace AssistenteDoPorto.Terminal;
 
 /// <summary>O que vem na linha de comando.</summary>
 /// <param name="Pergunta">Com ela, o programa responde uma vez e fecha (bom para scripts e para comparar esforços).</param>
-internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio, string? Pergunta, bool Ajuda)
+/// <param name="Requisicao">Com ela, o programa lê esta requisição (Parte 2) e fecha.</param>
+internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio, string? Pergunta, bool Ajuda, string? Requisicao = null)
 {
     public const string Uso = """
         Uso: assistente-do-porto [opções]
@@ -14,6 +15,7 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
           --esforco <nível>      low, medium, high, xhigh ou max (padrão: medium)
           --raciocinio           mostra o resumo do raciocínio antes da resposta
           --pergunta "<texto>"   responde só esta pergunta e fecha
+          --requisicao "<texto>" lê só esta requisição de mão de obra e fecha
           --ajuda                mostra esta ajuda
         """;
 
@@ -32,6 +34,7 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
         var claude = new OpcoesDoClaude();
         var raciocinio = false;
         string? pergunta = null;
+        string? requisicao = null;
         var ajuda = false;
 
         for (var i = 0; i < args.Count; i++)
@@ -56,6 +59,9 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
                 case "--pergunta":
                     pergunta = Valor(args, ref i);
                     break;
+                case "--requisicao":
+                    requisicao = Valor(args, ref i);
+                    break;
                 case "--ajuda" or "-h" or "--help":
                     ajuda = true;
                     break;
@@ -64,7 +70,7 @@ internal sealed record Argumentos(OpcoesDoClaude Claude, bool MostrarRaciocinio,
             }
         }
 
-        return new Argumentos(claude, raciocinio, pergunta, ajuda);
+        return new Argumentos(claude, raciocinio, pergunta, ajuda, requisicao);
     }
 
     private static string Valor(IReadOnlyList<string> args, ref int i)

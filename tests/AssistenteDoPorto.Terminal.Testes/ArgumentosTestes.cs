@@ -27,6 +27,12 @@ public sealed class ArgumentosTestes
         Assert.Equal("O que é o OGMO?", argumentos.Pergunta);
     }
 
+    [Fact]
+    public void Le_a_requisicao()
+    {
+        Assert.Equal("2 ternos amanhã", Argumentos.Ler(["--requisicao", "2 ternos amanhã"]).Requisicao);
+    }
+
     [Theory]
     [InlineData("--esforco", "altissimo")]
     [InlineData("--modelo")]

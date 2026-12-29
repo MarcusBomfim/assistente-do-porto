@@ -20,6 +20,6 @@ As gravações seguem o formato documentado dos eventos (`message_start`, `conte
 
 ## Consequências
 
-- Os 50 testes rodam em uns 3 segundos, de graça, no CI.
+- Os testes rodam em poucos segundos, de graça, no CI.
 - Uma gravação pode ficar velha se a API mudar o formato. A defesa é rodar o programa de verdade de vez em quando; na Parte 4, as avaliações fazem isso de forma organizada, com custo medido.
 - Ler as gravações é a melhor forma de entender o streaming: elas são o que passa pela rede.

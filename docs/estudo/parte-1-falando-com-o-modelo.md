@@ -48,7 +48,7 @@ Tokens aparecem em três lugares:
 
 Três projetos, uma direção de dependência (ADR-0001). O **núcleo** decide o que fazer com a conversa e não sabe que a Anthropic existe. O **adaptador** sabe tudo sobre a API e nada sobre o porto. O **terminal** junta os dois.
 
-Por que separar, se hoje só existe um modelo? Porque o núcleo vai crescer em todas as próximas partes, e cada pedaço dele precisa ser testado sem gastar dinheiro. A separação é o que deixa os 50 testes rodarem em 3 segundos.
+Por que separar, se hoje só existe um modelo? Porque o núcleo vai crescer em todas as próximas partes, e cada pedaço dele precisa ser testado sem gastar dinheiro. A separação é o que deixa os testes rodarem em poucos segundos, de graça.
 
 ## 4. O pedido
 

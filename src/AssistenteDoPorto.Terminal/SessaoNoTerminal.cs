@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text.Json;
 using AssistenteDoPorto.Nucleo;
+using AssistenteDoPorto.Nucleo.Requisicoes;
 
 namespace AssistenteDoPorto.Terminal;
 
@@ -10,6 +12,7 @@ namespace AssistenteDoPorto.Terminal;
 /// </summary>
 internal sealed class SessaoNoTerminal(
     Assistente assistente,
+    LeitorDeRequisicao leitor,
     TextReader entrada,
     TextWriter saida,
     string modeloPedido,
@@ -17,7 +20,14 @@ internal sealed class SessaoNoTerminal(
 {
     private static readonly CultureInfo Br = CultureInfo.GetCultureInfo("pt-BR");
     private readonly Lock _trava = new();
+    // Para ler na tela: sem escapar acento e aspas. Para a API tanto faz, os dois são JSON válido.
+    private static readonly JsonSerializerOptions Indentado = new()
+    {
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
     private CancellationTokenSource? _respostaAtual;
+    private ResumoDaSessao _gastoDasRequisicoes = ResumoDaSessao.Vazio;
 
     /// <summary>Interrompe a resposta que está chegando. Falso se nenhuma está.</summary>
     public bool InterromperResposta()
@@ -40,6 +50,7 @@ internal sealed class SessaoNoTerminal(
         saida.WriteLine($"Assistente do Porto. Modelo: {modeloPedido}, esforço {esforco}.");
         saida.WriteLine("Pergunte em português. Ctrl+C interrompe a resposta.");
         saida.WriteLine("Comandos: /nova começa outra conversa, /raciocinio mostra ou esconde o raciocínio, /custo mostra o gasto, /sair fecha.");
+        saida.WriteLine("Parte 2: /requisicao lê um pedido de mão de obra escrito do seu jeito, /esquema mostra o esquema JSON que o modelo segue.");
 
         while (true)
         {
@@ -70,6 +81,19 @@ internal sealed class SessaoNoTerminal(
                     continue;
                 case "/custo":
                     MostrarCusto();
+                    continue;
+                case "/esquema":
+                    saida.WriteLine(EsquemaDaRequisicao.Criar().ToJsonString(Indentado));
+                    continue;
+                case "/requisicao":
+                    saida.Write("Requisição: ");
+                    var pedido = await entrada.ReadLineAsync();
+
+                    if (!string.IsNullOrWhiteSpace(pedido))
+                    {
+                        await LerRequisicao(pedido);
+                    }
+
                     continue;
                 default:
                     await Responder(linha);
@@ -149,6 +173,86 @@ internal sealed class SessaoNoTerminal(
         }
     }
 
+    /// <summary>
+    /// Lê uma requisição e, enquanto faltar alguma coisa, deixa o operador
+    /// completar. O complemento vai junto do texto original, e a leitura começa
+    /// de novo: o modelo não guarda nada entre uma leitura e outra.
+    /// </summary>
+    /// <returns>A última leitura, ou nulo se a API falhou.</returns>
+    public async Task<LeituraDaRequisicao?> LerRequisicao(string texto)
+    {
+        while (true)
+        {
+            saida.WriteLine("[Lendo a requisição...]");
+            LeituraDaRequisicao leitura;
+
+            try
+            {
+                leitura = await leitor.Ler(texto);
+            }
+            catch (FalhaDoModelo falha)
+            {
+                saida.WriteLine($"Não deu para ler. {falha.Message}");
+
+                return null;
+            }
+
+            _gastoDasRequisicoes = _gastoDasRequisicoes.Somar(leitura.Uso, leitura.Custo);
+            saida.WriteLine();
+
+            switch (leitura.Situacao)
+            {
+                case SituacaoDaLeitura.Lida:
+                    saida.WriteLine(ApresentacaoDaRequisicao.Escrever(leitura.Requisicao!));
+                    break;
+                case SituacaoDaLeitura.Recusada:
+                    saida.WriteLine("O modelo recusou ler esta requisição.");
+                    break;
+                case SituacaoDaLeitura.Cortada:
+                    saida.WriteLine("A leitura foi cortada no limite de tokens. Tente um texto mais curto.");
+                    break;
+                case SituacaoDaLeitura.NaoLida:
+                    saida.WriteLine($"Em {leitura.Tentativas} tentativas o modelo não devolveu um JSON que siga o esquema. Escreva de outro jeito.");
+                    break;
+            }
+
+            saida.WriteLine();
+            saida.WriteLine(MedidasDaLeitura(leitura));
+
+            if (leitura.Requisicao is not { Pronta: false })
+            {
+                return leitura;
+            }
+
+            saida.WriteLine();
+            saida.Write("Complete (Enter vazio deixa assim): ");
+            var complemento = await entrada.ReadLineAsync();
+
+            if (string.IsNullOrWhiteSpace(complemento))
+            {
+                return leitura;
+            }
+
+            texto = $"{texto.Trim()}\n{complemento.Trim()}";
+        }
+    }
+
+    internal static string MedidasDaLeitura(LeituraDaRequisicao leitura)
+    {
+        var custo = leitura.Custo is { } valor
+            ? string.Format(Br, "US$ {0:0.0000}", valor)
+            : "custo desconhecido";
+
+        return string.Format(
+            Br,
+            "[{0:0.0} s, {1} tentativa(s). {2:N0} tokens de entrada, {3:N0} de saída. {4}.]",
+            leitura.Tempo.TotalSeconds,
+            leitura.Tentativas,
+            leitura.Uso.EntradaTotal,
+            leitura.Uso.Saida,
+            custo);
+    }
+
     private bool Concluir(RespostaMedida medida)
     {
         var resposta = medida.Resposta;
@@ -198,7 +302,7 @@ internal sealed class SessaoNoTerminal(
 
     private void MostrarCusto()
     {
-        var s = assistente.Sessao;
+        var s = assistente.Sessao.Juntar(_gastoDasRequisicoes);
         saida.WriteLine(string.Format(
             Br,
             "Sessão: {0} pedido(s), {1:N0} tokens de entrada e {2:N0} de saída, US$ {3:0.0000}{4}. Preços conferidos em {5}.",

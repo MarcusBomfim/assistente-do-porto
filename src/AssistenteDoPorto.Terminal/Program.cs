@@ -1,6 +1,7 @@
 using Anthropic;
 using AssistenteDoPorto.Claude;
 using AssistenteDoPorto.Nucleo;
+using AssistenteDoPorto.Nucleo.Requisicoes;
 using AssistenteDoPorto.Terminal;
 
 // A montagem do programa: aqui, e só aqui, as peças se conhecem (ADR-0001).
@@ -35,8 +36,10 @@ var assistente = new Assistente(modelo, TabelaDePrecos.Oficial, TimeProvider.Sys
 {
     MostrarRaciocinio = argumentos.MostrarRaciocinio,
 };
+var leitor = new LeitorDeRequisicao(modelo, TabelaDePrecos.Oficial, TimeProvider.System, Instrucoes.DaRequisicao);
 var sessao = new SessaoNoTerminal(
     assistente,
+    leitor,
     Console.In,
     Console.Out,
     argumentos.Claude.Modelo,
@@ -44,6 +47,11 @@ var sessao = new SessaoNoTerminal(
 
 // Ctrl+C com uma resposta chegando só interrompe a resposta; sem resposta, fecha o programa.
 Console.CancelKeyPress += (_, evento) => evento.Cancel = sessao.InterromperResposta();
+
+if (argumentos.Requisicao is { } requisicao)
+{
+    return await sessao.LerRequisicao(requisicao) is { Situacao: SituacaoDaLeitura.Lida } ? 0 : 1;
+}
 
 if (argumentos.Pergunta is { } pergunta)
 {
